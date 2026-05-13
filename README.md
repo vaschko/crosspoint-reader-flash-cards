@@ -41,6 +41,7 @@ This project is **not affiliated with Xteink**; it's built as a community projec
   - [ ] User provided fonts
   - [ ] Full UTF support
 - [x] Screen rotation
+- [x] Flashcards with SM2++ spaced repetition (study `.txt` decks from the SD card)
 
 Multi-language support: Read EPUBs in various languages, including English, Spanish, French, German, Italian, Portuguese, Russian, Ukrainian, Polish, Swedish, Norwegian, [and more](./USER_GUIDE.md#supported-languages).
 
@@ -48,6 +49,61 @@ See [the user guide](./USER_GUIDE.md) for instructions on operating CrossPoint, 
 [KOReader Sync quick setup](./USER_GUIDE.md#367-koreader-sync-quick-setup).
 
 For more details about the scope of the project, see the [SCOPE.md](SCOPE.md) document.
+
+## Flashcards
+
+CrossPoint includes a built-in flashcard study mode with **SM2++ spaced repetition**, intended for vocabulary practice
+and other prompt/answer drills. Open it from the **Flashcards** entry on the home screen.
+
+### Adding decks
+
+1. Create a directory called `/flashcards/` at the root of the SD card.
+2. Drop one or more `.txt` files into it. One card per line, with the prompt and answer separated by a **tab**
+   (or a comma as fallback). Lines starting with `#` are treated as comments. UTF-8 is supported.
+
+Example `vocab.txt`:
+
+```
+# German basics
+Haus	house
+Buch	book
+Schule	school
+```
+
+Files are loaded in natural alphanumeric order (`chapter2.txt` before `chapter10.txt`), and cards within a file are
+loaded in file order. Duplicate cards (same prompt+answer hash) are skipped. Up to **900 cards** total are kept in
+memory; anything beyond that is ignored with a warning on the start screen.
+
+### Studying
+
+The start screen shows your total card count, how many are memorized, and a `+`/`-` control to pick the on-card text
+size (Small / Medium / Large). Press **Confirm** to enter study mode.
+
+In study mode each card is drawn one at a time. Cards are grouped into rolling **batches of 20** and within a batch
+the next card to show is chosen by SM2++ due time, so the cards you struggle with come back sooner.
+
+| Button   | Start screen | Study mode                    |
+|----------|--------------|-------------------------------|
+| Confirm  | Begin study  | Rate **Hard** (struggled)     |
+| Left     | Text size −  | Rate **Good** (got it)        |
+| Right    | Text size +  | Rate **Easy** (knew it cold)  |
+| Up/Down  | —            | Flip the card (prompt/answer) |
+| Back     | Home         | Home (also hold ~1 s)         |
+
+### Algorithm
+
+The scheduler is **SM2++** (a SuperMemo 2 variant) with learning steps of **1, 8, and 48** review-units, an ease range
+of **1.30–3.00**, and a maximum review interval of **4096** units. A small deterministic fuzz factor is added to mature
+intervals to keep cards from piling up on the same day.
+
+### Progress storage
+
+Per-card progress (review counts, ease factor, interval, due time, current batch) is persisted to the SD card at
+`/.crosspoint/flashcards_global.bin` and saved after every rating, so you can power off mid-session without losing
+state. The file is shared across all decks — cards are identified by a hash of their prompt+answer, so editing a
+card's text effectively creates a new card with fresh progress.
+
+To wipe progress entirely, delete `/.crosspoint/flashcards_global.bin`. Your `.txt` files are never modified.
 
 ## Installing
 
@@ -151,16 +207,18 @@ cache. This cache directory exists at `.crosspoint` on the SD card. The structur
 
 ```
 .crosspoint/
-├── epub_12471232/       # Each EPUB is cached to a subdirectory named `epub_<hash>`
-│   ├── progress.bin     # Stores reading progress (chapter, page, etc.)
-│   ├── cover.bmp        # Book cover image (once generated)
-│   ├── book.bin         # Book metadata (title, author, spine, table of contents, etc.)
-│   └── sections/        # All chapter data is stored in the sections subdirectory
-│       ├── 0.bin        # Chapter data (screen count, all text layout info, etc.)
-│       ├── 1.bin        #     files are named by their index in the spine
+├── epub_12471232/             # Each EPUB is cached to a subdirectory named `epub_<hash>`
+│   ├── progress.bin           # Stores reading progress (chapter, page, etc.)
+│   ├── cover.bmp              # Book cover image (once generated)
+│   ├── book.bin               # Book metadata (title, author, spine, table of contents, etc.)
+│   └── sections/              # All chapter data is stored in the sections subdirectory
+│       ├── 0.bin              # Chapter data (screen count, all text layout info, etc.)
+│       ├── 1.bin              #     files are named by their index in the spine
 │       └── ...
 │
-└── epub_189013891/
+├── epub_189013891/
+│
+└── flashcards_global.bin      # SM2++ progress for every card seen (see "Flashcards" above)
 ```
 
 Deleting the `.crosspoint` directory will clear the entire cache. 
